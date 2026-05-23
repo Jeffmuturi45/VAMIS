@@ -7,6 +7,7 @@ class User(AbstractUser):
         ('admin', 'Administrator'),
         ('health_worker', 'Health Worker'),
         ('distributor', 'Distributor'),
+        ('patient', 'Patient'),
     ]
     role = models.CharField(
         max_length=20, choices=ROLE_CHOICES, default='health_worker')
@@ -51,6 +52,10 @@ class User(AbstractUser):
     def is_distributor(self):
         return self.role == 'distributor'
 
+    @property
+    def is_patient(self):
+        return self.role == 'patient'
+
 
 class Patient(models.Model):
     GENDER_CHOICES = [('M', 'Male'), ('F', 'Female'), ('O', 'Other')]
@@ -62,6 +67,11 @@ class Patient(models.Model):
     national_id = models.CharField(
         max_length=20, blank=True, unique=True, null=True)
     guardian_name = models.CharField(max_length=100, blank=True)
+    guardian_contact = models.CharField(max_length=20, blank=True)
+    user_account = models.OneToOneField(
+        'User', on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='patient_profile'
+    )
     facility = models.ForeignKey(
         'inventory.Facility', on_delete=models.SET_NULL,
         null=True, related_name='patients'

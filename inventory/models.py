@@ -166,6 +166,8 @@ class VaccinationRecord(models.Model):
         null=True, related_name='vaccinations_given'
     )
     date_administered = models.DateField(default=timezone.now)
+    next_vaccine_date = models.DateField(null=True, blank=True)
+    next_vaccine_name = models.CharField(max_length=100, blank=True)
     dose_sequence = models.PositiveIntegerField(default=1)
     notes = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)

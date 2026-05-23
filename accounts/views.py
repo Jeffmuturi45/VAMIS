@@ -3,7 +3,7 @@ from django.contrib.auth import login, logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.db.models import Q, Count
-from .forms import LoginForm, UserCreateForm, UserEditForm, PatientForm
+from .forms import LoginForm, UserCreateForm, UserEditForm, PatientForm, ChildRegistrationForm, GuardianContactForm
 from .models import User, Patient
 from inventory.models import (VaccinationRecord, StockTransaction,
                               Facility, Vaccine, VaccineBatch, RestockRequest)
@@ -14,6 +14,8 @@ from alerts.models import Alert
 
 def login_view(request):
     if request.user.is_authenticated:
+        if request.user.is_patient:
+            return redirect('patient_portal')
         return redirect('dashboard')
     form = LoginForm(request, data=request.POST or None)
     if request.method == 'POST' and form.is_valid():
@@ -21,6 +23,8 @@ def login_view(request):
         login(request, user)
         messages.success(
             request, f'Welcome back, {user.first_name or user.username}!')
+        if user.is_patient:
+            return redirect('patient_portal')
         next_url = request.GET.get('next', 'dashboard')
         return redirect(next_url)
     return render(request, 'accounts/login.html', {'form': form})
@@ -248,3 +252,68 @@ def user_toggle_active(request, pk):
     state = 'activated' if user_obj.is_active else 'deactivated'
     messages.success(request, f'{user_obj.get_full_name()} has been {state}.')
     return redirect('user_list')
+
+
+# ─── PATIENT PORTAL ───────────────────────────────────────────────────────────
+
+@login_required
+def patient_portal(request):
+    if not request.user.is_patient:
+        return redirect('dashboard')
+    try:
+        patient = request.user.patient_profile
+    except Patient.DoesNotExist:
+        messages.error(request, 'No patient profile linked to your account.')
+        return redirect('dashboard')
+
+    vaccinations = VaccinationRecord.objects.filter(
+        patient=patient
+    ).select_related('batch__vaccine', 'facility', 'administered_by').order_by('-date_administered')
+
+    # Build reminders: upcoming next_vaccine_date entries
+    from datetime import date
+    import datetime
+    today = date.today()
+    reminders = VaccinationRecord.objects.filter(
+        patient=patient,
+        next_vaccine_date__gte=today
+    ).select_related('batch__vaccine', 'facility').order_by('next_vaccine_date')
+
+    next_due = reminders.first()
+
+    contact_form = GuardianContactForm(instance=patient)
+    if request.method == 'POST' and 'update_contact' in request.POST:
+        contact_form = GuardianContactForm(request.POST, instance=patient)
+        if contact_form.is_valid():
+            contact_form.save()
+            messages.success(request, 'Contact number updated successfully.')
+            return redirect('patient_portal')
+
+    return render(request, 'accounts/patient_portal.html', {
+        'patient': patient,
+        'vaccinations': vaccinations,
+        'reminders': reminders,
+        'next_due': next_due,
+        'contact_form': contact_form,
+        'today': today,
+    })
+
+
+# ─── CHILD REGISTRATION (health worker) ────────────────────────────────────────
+
+@login_required
+def child_register(request):
+    if not request.user.is_health_worker and not request.user.is_admin:
+        messages.error(request, 'Access denied.')
+        return redirect('dashboard')
+    form = ChildRegistrationForm(
+        request.POST or None, health_worker=request.user)
+    if request.method == 'POST' and form.is_valid():
+        patient = form.save()
+        messages.success(
+            request, f'{patient.full_name} registered successfully.')
+        return redirect('patient_detail', pk=patient.pk)
+    return render(request, 'accounts/child_register.html', {
+        'form': form,
+        'title': 'Register child',
+    })

@@ -105,11 +105,17 @@ class VaccinationRecordForm(forms.ModelForm):
             attrs={'type': 'date', 'class': 'form-control'}),
         initial=timezone.now
     )
+    next_vaccine_date = forms.DateField(
+        required=False,
+        widget=forms.DateInput(
+            attrs={'type': 'date', 'class': 'form-control'}),
+        help_text='Leave blank if no follow-up needed'
+    )
 
     class Meta:
         model = VaccinationRecord
         fields = ['patient', 'batch', 'facility', 'date_administered',
-                  'dose_sequence', 'notes']
+                  'dose_sequence', 'next_vaccine_name', 'next_vaccine_date', 'notes']
 
     def __init__(self, *args, **kwargs):
         user = kwargs.pop('user', None)

@@ -23,4 +23,10 @@ urlpatterns = [
          views.user_edit,          name='user_edit'),
     path('users/<int:pk>/toggle-active/',
          views.user_toggle_active, name='user_toggle_active'),
+
+    # Patient portal (patient role)
+    path('portal/', views.patient_portal, name='patient_portal'),
+
+    # Child registration (health workers)
+    path('patients/register-child/', views.child_register, name='child_register'),
 ]

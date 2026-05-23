@@ -32,6 +32,31 @@
     </div>
   </div>
 
+  {% if user.is_patient %}
+  {# ── PATIENT SIDEBAR ── #}
+  <div class="nav-section">
+    <div class="nav-section-label">My Portal</div>
+    <a href="{% url 'patient_portal' %}" class="nav-link"><i class="fas fa-home"></i><span>My Dashboard</span></a>
+  </div>
+  <div class="nav-section">
+    <div class="nav-section-label">Reminders</div>
+    {% for reminder in patient_reminders %}
+    <div class="nav-reminder {% if reminder.urgency == 'urgent' %}urgent{% else %}upcoming{% endif %}">
+      <div class="reminder-name">{{ reminder.next_vaccine_name|default:reminder.batch.vaccine.name }}</div>
+      <div class="reminder-date">{{ reminder.next_vaccine_date|date:"M d, Y" }}</div>
+      {% if reminder.days_until >= 0 and reminder.days_until <= 3 %}
+      <span class="reminder-badge urgent-badge">{{ reminder.days_until }} day{{ reminder.days_until|pluralize }} away</span>
+      {% else %}
+      <span class="reminder-badge upcoming-badge">{{ reminder.next_vaccine_date|date:"M d" }}</span>
+      {% endif %}
+    </div>
+    {% empty %}
+    <div style="padding:12px 20px;font-size:12px;color:rgba(199,223,247,0.5);">No upcoming vaccines</div>
+    {% endfor %}
+  </div>
+
+  {% else %}
+  {# ── STAFF SIDEBAR ── #}
   <div class="nav-section">
     <div class="nav-section-label">Overview</div>
     <a href="{% url 'dashboard' %}" class="nav-link"><i class="fas fa-th-large"></i><span>Dashboard</span></a>
@@ -45,6 +70,9 @@
   <div class="nav-section">
     <div class="nav-section-label">Clinical</div>
     <a href="{% url 'patient_list' %}" class="nav-link"><i class="fas fa-users"></i><span>Patients</span></a>
+    {% if user.is_health_worker %}
+    <a href="{% url 'child_register' %}" class="nav-link"><i class="fas fa-baby"></i><span>Register child</span></a>
+    {% endif %}
     <a href="{% url 'vaccination_list' %}" class="nav-link"><i class="fas fa-notes-medical"></i><span>Vaccinations</span></a>
   </div>
   {% endif %}
@@ -66,6 +94,7 @@
     <a href="{% url 'user_list' %}" class="nav-link"><i class="fas fa-user-cog"></i><span>Users</span></a>
   </div>
   {% endif %}
+  {% endif %}{# end staff sidebar #}
 
   <div class="user-card">
     <div class="user-avatar">{{ user.first_name|first|upper }}{{ user.last_name|first|upper }}</div>
